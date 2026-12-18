@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
-import httpx
+import requests
 
 from automation.scrapers.base import (
     AccessDeniedError,
@@ -38,12 +38,9 @@ SEARCH_API_URL = "https://tjapi.timesjobs.com/search/api/v1/search/jobs/list"
 DEFAULT_HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Content-Type": "application/json",
-    "Origin": "https://www.timesjobs.com",
-    "Referer": "https://www.timesjobs.com/",
     "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (compatible; AI-Powered-CRM-Outreach/1.0; "
+        "+https://github.com/SriGowri20/AI-Powered-CRM-and-Outreach-Automation-Platform)"
     ),
 }
 
@@ -255,13 +252,13 @@ class TimesJobsScraper(BaseScraper):
         payload = self._build_search_payload(page=1)
 
         try:
-            response = httpx.post(
+            response = requests.post(
                 target_url,
                 json=payload,
                 headers=DEFAULT_HEADERS,
                 timeout=self.timeout,
             )
-        except httpx.TimeoutException as exc:
+        except requests.Timeout as exc:
             raise NetworkTimeoutError(f"TimesJobs request timed out: {exc}") from exc
 
         if response.status_code == 429:
@@ -271,7 +268,7 @@ class TimesJobsScraper(BaseScraper):
 
         response.raise_for_status()
         return response.text
-
+    
     def _build_record(
         self,
         organization_name: str,

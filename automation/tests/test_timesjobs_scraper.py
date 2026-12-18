@@ -9,8 +9,8 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import httpx
 import pytest
+import requests
 
 from automation.scrapers.base import (
     AccessDeniedError,
@@ -21,7 +21,6 @@ from automation.scrapers.base import (
 from automation.scrapers.registry import (
     get_scraper_class,
     is_source_approved,
-    register_scraper,
 )
 from automation.scrapers.sources.timesjobs import TimesJobsScraper
 
@@ -158,27 +157,27 @@ class TestTimesJobsErrorHandling:
         mock_response.status_code = 200
         mock_response.text = '{"jobs": []}'
 
-        with patch("automation.scrapers.sources.timesjobs.httpx.post", return_value=mock_response) as mock_post:
+        with patch("automation.scrapers.sources.timesjobs.requests.post", return_value=mock_response) as mock_post:
             result = scraper.fetch("https://www.timesjobs.com")
             assert result == '{"jobs": []}'
             mock_post.assert_called_once()
 
     def test_fetch_raises_rate_limited_on_429(self, scraper: TimesJobsScraper):
         mock_response = MagicMock(status_code=429)
-        with patch("automation.scrapers.sources.timesjobs.httpx.post", return_value=mock_response):
+        with patch("automation.scrapers.sources.timesjobs.requests.post", return_value=mock_response):
             with pytest.raises(RateLimitedError):
                 scraper.fetch("https://www.timesjobs.com")
 
     def test_fetch_raises_access_denied_on_403(self, scraper: TimesJobsScraper):
         mock_response = MagicMock(status_code=403)
-        with patch("automation.scrapers.sources.timesjobs.httpx.post", return_value=mock_response):
+        with patch("automation.scrapers.sources.timesjobs.requests.post", return_value=mock_response):
             with pytest.raises(AccessDeniedError):
                 scraper.fetch("https://www.timesjobs.com")
 
     def test_fetch_raises_network_timeout(self, scraper: TimesJobsScraper):
         with patch(
-            "automation.scrapers.sources.timesjobs.httpx.post",
-            side_effect=httpx.TimeoutException("timed out"),
+            "automation.scrapers.sources.timesjobs.requests.post",
+            side_effect=requests.Timeout("timed out"),
         ):
             with pytest.raises(NetworkTimeoutError):
                 scraper.fetch("https://www.timesjobs.com")
@@ -198,7 +197,6 @@ class TestTimesJobsErrorHandling:
 class TestTimesJobsRegistryIntegration:
     def test_timesjobs_is_approved_and_registered(self):
         assert is_source_approved("timesjobs") is True
-        register_scraper("timesjobs", TimesJobsScraper)
 
         mock_cursor = MagicMock()
         mock_cursor.__enter__ = lambda s: s
